@@ -29,8 +29,46 @@ const sumarISO = (iso, n) => aISO(sumarDias(deISO(iso), n));
 // Los eventos se guardan con el mismo formato que la agenda anterior:
 // puntual → { tipo: 'puntual', fecha }   ·   fijo → { tipo: 'fijo', dias: [0..6], desde? }
 const ocurre = (e, iso) => {
-  if (e.tipo === 'fijo') return (e.dias || []).includes(idxLunes(iso)) && (!e.desde || iso >= e.desde);
+  if (e.tipo === 'fijo') {
+    return (e.dias || []).includes(idxLunes(iso)) && (!e.desde || iso >= e.desde)
+      && (!e.hasta || iso <= e.hasta) && !(e.excepciones || []).includes(iso);
+  }
   return e.fecha === iso;
+};
+const moverDias = (dias, salto) => (dias || []).map((i) => (((i + salto) % 7) + 7) % 7);
+
+// Aplica un cambio a UNA repetición, a esa y las siguientes, o a toda la serie (como Google Calendar).
+// cambio: { inicio, fin, salto (días que se movió), titulo?, color?, borrar? }
+const aplicarAlcance = (eventos, serie, occ, alcance, cambio, nuevoIdFn) => {
+  const resto = eventos.filter((x) => x.id !== serie.id);
+  const datos = {
+    titulo: cambio.titulo ?? serie.titulo, color: cambio.color ?? serie.color,
+    inicio: cambio.inicio ?? serie.inicio, fin: cambio.fin ?? serie.fin,
+  };
+  const salto = cambio.salto || 0;
+  if (alcance === 'este') {
+    const serieNueva = { ...serie, excepciones: [...(serie.excepciones || []), occ] };
+    if (cambio.borrar) return [...resto, serieNueva];
+    return [...resto, serieNueva, { id: nuevoIdFn('e'), tipo: 'puntual', fecha: cambio.fecha ?? sumarISO(occ, salto), ...datos }];
+  }
+  if (alcance === 'posteriores' && (!serie.desde || occ > serie.desde)) {
+    const corte = { ...serie, hasta: sumarISO(occ, -1), excepciones: (serie.excepciones || []).filter((x) => x < occ) };
+    if (cambio.borrar) return [...resto, corte];
+    const nueva = {
+      ...serie, ...datos, id: nuevoIdFn('e'), desde: sumarISO(occ, salto),
+      dias: cambio.dias ?? moverDias(serie.dias, salto),
+      excepciones: (serie.excepciones || []).filter((x) => x >= occ).map((x) => sumarISO(x, salto)),
+    };
+    return [...resto, corte, nueva];
+  }
+  // toda la serie
+  if (cambio.borrar) return resto;
+  return [...resto, {
+    ...serie, ...datos, dias: cambio.dias ?? moverDias(serie.dias, salto),
+    ...(serie.desde ? { desde: sumarISO(serie.desde, salto) } : {}),
+    ...(serie.hasta ? { hasta: sumarISO(serie.hasta, salto) } : {}),
+    excepciones: (serie.excepciones || []).map((x) => sumarISO(x, salto)),
+  }];
 };
 const cruza = (e) => aMin(e.fin) <= aMin(e.inicio);
 const finAbs = (e) => (cruza(e) ? aMin(e.fin) + 1440 : aMin(e.fin));
@@ -56,6 +94,9 @@ export default function Calendario({ data, act }) {
   const [toast, setToast] = useState('');
   // Mientras se arrastra se trabaja sobre una copia local y se guarda en Firebase al soltar
   const [borrador, setBorrador] = useState(null);
+  // Pregunta "¿este evento o la serie?" pendiente: { serie, occ, cambio, accion }
+  const [alcance, setAlcance] = useState(null);
+  const [opcion, setOpcion] = useState('este');
   const drag = useRef(null);
   const grilla = useRef(null);
   const timer = useRef(null);
@@ -77,7 +118,23 @@ export default function Calendario({ data, act }) {
       const el = document.elementFromPoint(e.clientX, e.clientY);
       return el?.closest?.('[data-dia]')?.getAttribute('data-dia') || null;
     };
-    const cambiar = (id, fn) => setBorrador((estado.current.lista).map((x) => (x.id === id ? fn(x) : x)));
+    const cambiar = (id, fn) => {
+      const d = drag.current;
+      const { eventos: originales } = estado.current;
+      if (d?.serie) {
+        // Serie: mientras arrastrás se mueve solo esta repetición (vista previa); al soltar se pregunta el alcance
+        const s = d.serie;
+        const occ = d.dia;
+        const base = { id: '__preview', tipo: 'puntual', titulo: s.titulo, color: s.color, fecha: occ, inicio: s.inicio, fin: s.fin };
+        const prev = fn(base);
+        setBorrador([
+          ...originales.map((x) => (x.id === s.id ? { ...x, excepciones: [...(x.excepciones || []), occ] } : x)),
+          { ...prev, tipo: 'puntual', fecha: sumarISO(occ, d.salto || 0) },
+        ]);
+        return;
+      }
+      setBorrador((estado.current.lista).map((x) => (x.id === id ? fn(x) : x)));
+    };
 
     const terminar = () => {
       const d = drag.current;
@@ -88,7 +145,7 @@ export default function Calendario({ data, act }) {
         setBorrador(null);
         if (d.modo === 'crear') abrirNuevo(d.dia, deMin(Math.floor(d.m0 / 60) * 60));
         else if (d.modo === 'duracion') avisar('Arrastrá la rayita hacia abajo o arriba');
-        else { const ev = originales.find((x) => x.id === d.id); if (ev) abrir(ev); }
+        else { const ev = originales.find((x) => x.id === d.id); if (ev) abrir(ev, d.dia); }
         return;
       }
       if (d.modo === 'crear') {
@@ -96,9 +153,17 @@ export default function Calendario({ data, act }) {
         if (g) abrirNuevo(g.dia, deMin(g.ini), deMin(g.fin % 1440));
         return;
       }
+      setHoverDia(null);
+      if (d.serie) {
+        // Es una serie: dejamos la vista previa y preguntamos a qué repeticiones aplicar
+        const ev = l.find((x) => x.id === '__preview');
+        const serie = d.serie;
+        setOpcion('este');
+        setAlcance({ serie, occ: d.dia, cambio: { inicio: ev.inicio, fin: ev.fin, salto: d.salto || 0 }, accion: 'mover' });
+        return;
+      }
       guardar(l);
       setBorrador(null);
-      setHoverDia(null);
       const ev = l.find((x) => x.id === d.id);
       if (d.modo === 'duracion') avisar(`Ahora termina a las ${ev.fin}${cruza(ev) ? ' del día siguiente' : ''}`);
       else avisar(ev.tipo === 'fijo' ? 'Movido · se aplica a toda la serie' : 'Evento movido');
@@ -118,6 +183,7 @@ export default function Calendario({ data, act }) {
       } else if (d.modo === 'mover' || d.modo === 'moverDia') {
         const dia = diaBajo(e) || d.dia;
         const salto = difDias(d.dia, dia);
+        d.salto = salto;
         if (d.modo === 'moverDia') setHoverDia(dia);
         cambiar(d.id, (x) => {
           let r = { ...d.original };
@@ -125,6 +191,9 @@ export default function Calendario({ data, act }) {
             const dur = d.finM - d.iniM;
             const ini = Math.min(1440 - 15, Math.max(0, d.iniM + pasos));
             r = { ...r, inicio: deMin(ini), fin: deMin((ini + dur) % 1440) };
+          }
+          if (d.serie) {
+            return { ...x, inicio: r.inicio ?? x.inicio, fin: r.fin ?? x.fin };
           }
           if (r.tipo === 'fijo') {
             r.dias = (d.original.dias || []).map((i) => (((i + salto) % 7) + 7) % 7);
@@ -159,7 +228,9 @@ export default function Calendario({ data, act }) {
   const empezar = (e, info) => {
     if (e.button !== undefined && e.button !== 0) return;
     e.preventDefault();
-    drag.current = { ...info, x0: e.clientX, y0: e.clientY, movido: false };
+    const original = eventos.find((x) => x.id === info.id);
+    const serie = original?.tipo === 'fijo' && info.modo !== 'crear' ? original : null;
+    drag.current = { ...info, serie, x0: e.clientX, y0: e.clientY, movido: false };
   };
 
   // ---------- Formulario ----------
@@ -167,11 +238,11 @@ export default function Calendario({ data, act }) {
     setError('');
     setForm({ titulo: '', fecha, inicio, fin: fin || deMin((aMin(inicio) + 60) % 1440), rep: 'no', color: 'violeta' });
   }
-  function abrir(e) {
+  function abrir(e, occ) {
     setError('');
     setForm({
-      id: e.id, titulo: e.titulo, fecha: e.fecha || e.desde || hoy, inicio: e.inicio, fin: e.fin,
-      rep: repDe(e), color: e.color, dias: e.dias,
+      id: e.id, titulo: e.titulo, fecha: e.tipo === 'fijo' ? occ || e.desde || hoy : e.fecha, inicio: e.inicio, fin: e.fin,
+      rep: repDe(e), color: e.color, dias: e.dias, occ: e.tipo === 'fijo' ? occ || null : null, esSerie: e.tipo === 'fijo',
     });
   }
   const guardarForm = () => {
@@ -188,12 +259,47 @@ export default function Calendario({ data, act }) {
         : form.dias || [idxLunes(form.fecha)];
       ev = { ...base, tipo: 'fijo', dias, desde: form.fecha };
     }
+    if (form.id && form.esSerie && form.occ) {
+      const serie = eventos.find((x) => x.id === form.id);
+      setOpcion('este');
+      setAlcance({ serie, occ: form.occ, accion: 'editar', evNuevo: ev,
+        cambio: { titulo: ev.titulo, color: ev.color, inicio: ev.inicio, fin: ev.fin, fecha: form.fecha,
+          salto: difDias(form.occ, form.fecha), dias: ev.tipo === 'fijo' ? ev.dias : undefined } });
+      return;
+    }
     if (form.id) guardar(eventos.map((x) => (x.id === form.id ? { id: x.id, ...ev } : x)));
     else guardar([...eventos, { id: nuevoId('e'), ...ev }]);
     setForm(null);
     setRef(form.fecha);
   };
-  const borrar = () => { guardar(eventos.filter((x) => x.id !== form.id)); setForm(null); };
+  const borrar = () => {
+    if (form.esSerie && form.occ) {
+      setOpcion('este');
+      setAlcance({ serie: eventos.find((x) => x.id === form.id), occ: form.occ, accion: 'borrar', cambio: { borrar: true } });
+      return;
+    }
+    guardar(eventos.filter((x) => x.id !== form.id));
+    setForm(null);
+  };
+
+  const confirmarAlcance = () => {
+    const { serie, occ, cambio, accion, evNuevo } = alcance;
+    let nuevos;
+    if (accion === 'editar' && opcion === 'todos') {
+      // Editar toda la serie desde el formulario: se reemplaza con lo que quedó en el formulario
+      nuevos = eventos.map((x) => (x.id === serie.id ? { ...x, ...evNuevo, id: x.id, desde: x.desde, excepciones: x.excepciones, hasta: x.hasta } : x));
+    } else if (accion === 'editar' && opcion === 'este') {
+      nuevos = aplicarAlcance(eventos, serie, occ, 'este', cambio, nuevoId);
+    } else {
+      nuevos = aplicarAlcance(eventos, serie, occ, opcion, cambio, nuevoId);
+    }
+    guardar(nuevos);
+    setBorrador(null);
+    setAlcance(null);
+    setForm(null);
+    avisar(cambio.borrar ? 'Evento borrado' : opcion === 'este' ? 'Cambió solo este evento' : opcion === 'posteriores' ? 'Cambió este evento y los siguientes' : 'Cambió toda la serie');
+  };
+  const cancelarAlcance = () => { setBorrador(null); setAlcance(null); };
 
   // ---------- Datos para dibujar ----------
   const delDia = (iso) => lista.filter((e) => ocurre(e, iso)).sort((a, b) => aMin(a.inicio) - aMin(b.inicio));
@@ -289,7 +395,7 @@ export default function Calendario({ data, act }) {
                       return (
                         <button key={e.id} title="Arrastralo a otro día para moverlo"
                           onPointerDown={(ev) => empezar(ev, { modo: 'moverDia', id: e.id, dia: iso, original: e })}
-                          onClick={(ev) => { if (ev.detail === 0) abrir(e); }}
+                          onClick={(ev) => { if (ev.detail === 0) abrir(e, iso); }}
                           style={{ border: 0, borderRadius: 6, padding: '3px 6px', background: bg, color: fg, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'grab', touchAction: 'none' }}>
                           <b>{e.inicio}</b> {e.titulo}
                         </button>
@@ -350,14 +456,14 @@ export default function Calendario({ data, act }) {
                         return [
                           <button key={e.id + (tr.sigue ? 's' : '')} title="Arrastralo para moverlo"
                             onPointerDown={(ev) => empezar(ev, { modo: 'mover', id: e.id, dia: tr.dia, original: e, iniM: aMin(e.inicio), finM: finAbs(e) })}
-                            onClick={(ev) => { if (ev.detail === 0) abrir(e); }}
+                            onClick={(ev) => { if (ev.detail === 0) abrir(e, tr.dia); }}
                             style={{ position: 'absolute', left: 3, right: 3, top, height: h, border: 0, borderLeft: `4px solid ${fg}`, borderRadius: 8, background: bg, color: fg, padding: '4px 6px', textAlign: 'left', overflow: 'hidden', fontSize: 12, lineHeight: 1.25, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'flex-start', cursor: 'grab', touchAction: 'none' }}>
                             <b>{e.titulo}{tr.sigue ? ' (sigue)' : ''}</b>
                             <span>{e.inicio} – {e.fin}{cruza(e) ? ' (+1)' : ''}</span>
                           </button>,
                           terminaAca && (
                             <button key={e.id + 'fin' + (tr.sigue ? 's' : '')} aria-label={`Alargar ${e.titulo} 15 minutos`} title="Arrastrá para cambiar la duración"
-                              onPointerDown={(ev) => { ev.stopPropagation(); empezar(ev, { modo: 'duracion', id: e.id, iniM: aMin(e.inicio), finM: finAbs(e) }); }}
+                              onPointerDown={(ev) => { ev.stopPropagation(); empezar(ev, { modo: 'duracion', id: e.id, dia: tr.dia, iniM: aMin(e.inicio), finM: finAbs(e) }); }}
                               onClick={(ev) => { if (ev.detail === 0) guardar(eventos.map((x) => (x.id === e.id ? { ...x, fin: deMin((aMin(x.fin) + 15) % 1440) } : x))); }}
                               style={{ position: 'absolute', left: 3, right: 3, top: top + h - 12, height: 12, border: 0, background: 'transparent', padding: 0, cursor: 'ns-resize', touchAction: 'none', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
                               <span style={{ width: 28, height: 4, borderRadius: 99, background: fg, opacity: 0.55 }} />
@@ -379,7 +485,7 @@ export default function Calendario({ data, act }) {
             <p className="vacio" style={{ fontSize: 12 }}>Solo los que no se repiten. Tu rutina queda en el calendario.</p>
             {proximos.length === 0 && <p className="vacio">No tenés eventos puntuales en los próximos 30 días.</p>}
             {proximos.map(({ e, cuando }, i) => (
-              <button key={e.id + i} className="lista-item" onClick={() => abrir(e)} style={{ border: 0, borderBottom: '1px solid var(--line2)', background: 'transparent', textAlign: 'left', padding: '6px 0' }}>
+              <button key={e.id + i} className="lista-item" onClick={() => abrir(e, e.fecha)} style={{ border: 0, borderBottom: '1px solid var(--line2)', background: 'transparent', textAlign: 'left', padding: '6px 0' }}>
                 <span style={{ width: 10, height: 10, borderRadius: 99, background: colorDe(e.color)[2], flex: 'none' }} />
                 <span style={{ flex: 1 }}>
                   <span style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>{e.titulo}</span>
@@ -399,6 +505,26 @@ export default function Calendario({ data, act }) {
           </section>
         </aside>
       </div>
+
+      {alcance && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(12,13,16,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, zIndex: 60 }}>
+          <div role="dialog" aria-modal="true" aria-label="Editar evento periódico" className="card" style={{ width: '100%', maxWidth: 380, borderRadius: 18, padding: 22 }}>
+            <h2 style={{ fontSize: 20 }}>{alcance.accion === 'borrar' ? 'Borrar evento periódico' : 'Editar evento periódico'}</h2>
+            <div role="radiogroup" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {[['este', 'Este evento'], ['posteriores', 'Este evento y los posteriores'], ['todos', 'Todos los eventos']].map(([k, l]) => (
+                <label key={k} className="fila" style={{ minHeight: 44, flexWrap: 'nowrap', cursor: 'pointer', fontSize: 15 }}>
+                  <input type="radio" name="alcance" checked={opcion === k} onChange={() => setOpcion(k)} style={{ width: 20, minHeight: 20, accentColor: '#c2410c' }} />
+                  {l}
+                </label>
+              ))}
+            </div>
+            <div className="fila" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
+              <button className="btn" onClick={cancelarAlcance}>Cancelar</button>
+              <button className="btn primario" autoFocus onClick={confirmarAlcance}>Aceptar</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div role="status" style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', padding: '10px 16px', borderRadius: 999, background: '#1c1e24', color: '#f5f4ef', fontSize: 14, fontWeight: 600, zIndex: 40 }}>{toast}</div>
