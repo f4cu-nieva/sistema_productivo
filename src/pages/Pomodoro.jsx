@@ -33,6 +33,30 @@ export default function Pomodoro({ data, act, visible }) {
   const [finEn, setFinEn] = useState(null); // timestamp de fin si está corriendo
   const [materia, setMateria] = useState('general');
   const [aviso, setAviso] = useState('');
+  const panel = useRef(null);
+  const [completa, setCompleta] = useState(false);
+  const [vista, setVista] = useState({ w: window.innerWidth, h: window.innerHeight });
+
+  // El reloj se agranda según el tamaño de la pantalla
+  useEffect(() => {
+    const medir = () => setVista({ w: window.innerWidth, h: window.innerHeight });
+    const alCambiar = () => { setCompleta(!!document.fullscreenElement); medir(); };
+    window.addEventListener('resize', medir);
+    document.addEventListener('fullscreenchange', alCambiar);
+    return () => {
+      window.removeEventListener('resize', medir);
+      document.removeEventListener('fullscreenchange', alCambiar);
+    };
+  }, []);
+  const tamReloj = Math.round(
+    completa
+      ? Math.min(vista.h * 0.62, vista.w * 0.8)
+      : Math.max(220, Math.min(vista.h * 0.5, vista.w * (vista.w > 900 ? 0.4 : 0.8), 520))
+  );
+  const pantallaCompleta = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else panel.current?.requestFullscreen?.().catch(() => {});
+  };
 
   // Referencias para usar siempre los datos más nuevos dentro del intervalo
   const ref = useRef({});
@@ -116,7 +140,7 @@ export default function Pomodoro({ data, act, visible }) {
     <>
       <h1>Pomodoro</h1>
       <div className="fila" style={{ alignItems: 'flex-start', gap: 20 }}>
-        <section className="card oscura pomo" style={{ flex: '999 1 420px' }}>
+        <section ref={panel} className={'card oscura pomo' + (completa ? ' completa' : '')} style={{ flex: '999 1 420px' }}>
           <div className="fila" style={{ justifyContent: 'center' }}>
             {Object.keys(NOMBRES).map((m) => (
               <button key={m} className={'pill-modo' + (modo === m ? ' on' : '')} aria-pressed={modo === m} onClick={() => elegirModo(m)}>
@@ -124,9 +148,9 @@ export default function Pomodoro({ data, act, visible }) {
               </button>
             ))}
           </div>
-          <Ring pct={(restante / total) * 100} size={280} grosor={14} color="#f97316">
-            <span style={{ fontFamily: "'Space Grotesk'", fontSize: 64, fontWeight: 700 }}>{reloj}</span>
-            <span className="muted">{NOMBRES[modo]} · {opciones.find((o) => o.id === materia)?.name}</span>
+          <Ring pct={(restante / total) * 100} size={tamReloj} grosor={Math.max(12, tamReloj * 0.045)} color="#f97316">
+            <span style={{ fontFamily: "'Space Grotesk'", fontSize: Math.round(tamReloj * 0.23), fontWeight: 700, lineHeight: 1.1 }}>{reloj}</span>
+            <span className="muted" style={{ fontSize: Math.max(15, tamReloj * 0.05) }}>{NOMBRES[modo]} · {opciones.find((o) => o.id === materia)?.name}</span>
           </Ring>
           <div className="fila" style={{ justifyContent: 'center' }}>
             <button className="btn naranja" style={{ minHeight: 52, minWidth: 140, fontSize: 17 }} onClick={toggle}>
@@ -134,6 +158,9 @@ export default function Pomodoro({ data, act, visible }) {
             </button>
             <button className="btn fantasma" style={{ minHeight: 52 }} onClick={() => { setFinEn(null); setRestante(total); }}>Reiniciar</button>
             <button className="btn fantasma" style={{ minHeight: 52 }} onClick={terminar}>Terminar</button>
+            <button className="btn fantasma" style={{ minHeight: 52 }} onClick={pantallaCompleta}>
+              {completa ? 'Salir de pantalla completa' : 'Pantalla completa'}
+            </button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
             <span className="muted chico">¿Qué estás estudiando?</span>
@@ -169,10 +196,10 @@ export default function Pomodoro({ data, act, visible }) {
             </div>
           </section>
           <section className="card">
-            <h2>Hoy · {data.pomoLog[hoy] || 0} pomodoros</h2>
+            <h2>Hoy · {data.pomoLog[hoy] || 0} {(data.pomoLog[hoy] || 0) === 1 ? 'pomodoro' : 'pomodoros'}</h2>
             <p className="vacio">Cada pomodoro de foco se suma solo a tus horas de estudio y a la materia elegida. La pantalla queda encendida mientras corre.</p>
             {registro.map((r) => (
-              <div key={r.n} className="lista-item fila entre"><span>{r.n}</span><b>{r.min} min</b></div>
+              <div key={r.n} className="lista-item fila entre" style={{ flexWrap: 'nowrap' }}><span>{r.n}</span><b style={{ whiteSpace: 'nowrap' }}>{r.min} min</b></div>
             ))}
           </section>
         </div>
