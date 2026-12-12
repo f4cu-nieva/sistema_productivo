@@ -8,6 +8,7 @@ import Tareas from './pages/Tareas.jsx';
 import Facultad from './pages/Facultad.jsx';
 import Finanzas from './pages/Finanzas.jsx';
 import Revision from './pages/Revision.jsx';
+import Calendario from './pages/Calendario.jsx';
 import { hoyISO, nuevoId } from './lib/util.js';
 
 // Misma clave que la versión anterior: así se conservan todos los datos de Firebase.
@@ -44,6 +45,14 @@ const migrar = (g) => {
   }
   if (g.tasks) {
     g.tasks = g.tasks.map((t) => (t.status ? t : { ...t, status: t.done ? 'done' : 'todo' }));
+  }
+  if (g.events) {
+    const mapaColor = { csharp: 'violeta', facu: 'celeste', trabajo: 'ambar', personal: 'verde' };
+    g.events = g.events.map((e) =>
+      e.tipo
+        ? e
+        : { ...e, tipo: 'puntual', inicio: e.horaInicio || '09:00', fin: e.horaFin || '10:00', color: mapaColor[e.cat] || 'violeta' }
+    );
   }
   if (g.subjects) {
     g.subjects = g.subjects.map((s) => ({ metaHoras: 3, horasLog: {}, clases: [], parciales: [], ...s }));
@@ -150,6 +159,9 @@ export default function App() {
     // Finanzas
     actualizarFinanzas: (finance) => parche(() => ({ finance })),
 
+    // Calendario (usa el mismo campo "events" que la agenda anterior)
+    actualizarEventos: (events) => parche(() => ({ events })),
+
     // Revisión
     guardarRevision: (weekKey, rev) => parche((d) => ({ reviews: { ...d.reviews, [weekKey]: rev } })),
 
@@ -186,6 +198,7 @@ export default function App() {
         {tab === 'habitos' && <Habitos {...props} />}
         {tab === 'metas' && <Metas {...props} />}
         {tab === 'tareas' && <Tareas {...props} />}
+        {tab === 'calendario' && <Calendario {...props} />}
         {tab === 'facu' && <Facultad {...props} />}
         {tab === 'finanzas' && <Finanzas {...props} />}
         {tab === 'revision' && <Revision {...props} />}

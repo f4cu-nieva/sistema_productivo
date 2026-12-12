@@ -4,6 +4,7 @@ export const SECCIONES = [
   ['habitos', 'Hábitos'],
   ['metas', 'Metas'],
   ['tareas', 'Tareas'],
+  ['calendario', 'Calendario'],
   ['facu', 'Facultad'],
   ['finanzas', 'Finanzas'],
 ];
