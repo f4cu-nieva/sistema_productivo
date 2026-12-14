@@ -149,6 +149,7 @@ export default function App() {
     cambiarMetaMateria: (mid, horas) =>
       parche((d) => ({ subjects: d.subjects.map((s) => (s.id === mid ? { ...s, metaHoras: horas } : s)) })),
     cambiarPomoConfig: (foco, descanso) => parche(() => ({ pomoFoco: foco, pomoDescanso: descanso })),
+    cambiarPomoAutoCompleta: (valor) => parche(() => ({ pomoAutoCompleta: valor })),
 
     // Facultad
     actualizarMaterias: (subjects) => parche(() => ({ subjects })),
