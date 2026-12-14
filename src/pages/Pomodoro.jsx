@@ -113,6 +113,7 @@ export default function Pomodoro({ data, act, visible }) {
     setRestante(durDe(m));
     setAviso('');
   };
+  const autoCompleta = data.pomoAutoCompleta !== false; // activado salvo que lo apagues
   const toggle = () => {
     setAviso('');
     if (corriendo) {
@@ -121,6 +122,8 @@ export default function Pomodoro({ data, act, visible }) {
       const r = restante > 0 ? restante : total;
       setRestante(r);
       setFinEn(Date.now() + r * 1000);
+      // El navegador solo deja entrar en pantalla completa justo después de un toque, por eso va acá
+      if (autoCompleta && !document.fullscreenElement) panel.current?.requestFullscreen?.().catch(() => {});
     }
   };
   const cambiarCfg = (nuevoFoco, nuevoDesc) => {
@@ -186,6 +189,11 @@ export default function Pomodoro({ data, act, visible }) {
                 <button className="btn-icono" aria-label="Más minutos de foco" onClick={() => cambiarCfg(Math.min(90, foco + 5), desc)}>+</button>
               </div>
             </div>
+            <label className="fila entre" style={{ flexWrap: 'nowrap', cursor: 'pointer' }}>
+              <span>Pantalla completa al iniciar</span>
+              <input type="checkbox" checked={autoCompleta} onChange={(e) => act.cambiarPomoAutoCompleta(e.target.checked)}
+                style={{ width: 22, minHeight: 22, accentColor: '#c2410c' }} />
+            </label>
             <div className="fila entre">
               <span>Descanso</span>
               <div className="stepper">

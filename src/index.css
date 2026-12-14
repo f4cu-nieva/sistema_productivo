@@ -20,6 +20,8 @@
   --accent: #c2410c;
   --accent-text: #c2410c;
   --link: #c2410c;
+  --accentbg: #fff1e8;
+  --accentline: #f5b08a;
   --dark: #1c1e24;
   --dark-line: #33363f;
   --dark-muted: #b8b5ac;
@@ -42,6 +44,8 @@
   --red: #f87171;
   --accent-text: #fb923c;
   --link: #fdba74;
+  --accentbg: #33241b;
+  --accentline: #7c3a12;
   --dark: #0d0e11;
   --dark-line: #2a2d34;
 }
@@ -102,14 +106,6 @@ body { background: #121317; }
 .sidebar .pie { margin-top: auto; padding: 20px 12px 0; display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: #b8b5ac; }
 .btn-tema { min-height: 40px; padding: 0 12px; border: 1px solid #4a4d57; border-radius: 10px; background: transparent; color: #e8e6df !important; font-size: 14px; text-align: left; }
 .link-oculto { background: none; border: 0; padding: 0; color: #b8b5ac !important; text-decoration: underline; font-size: 13px; text-align: left; }
-
-@media (max-width: 800px) {
-  .sidebar { flex-basis: 100%; padding: 14px 12px; }
-  .sidebar .marca { padding: 0 6px 10px; }
-  .sidebar nav { flex-direction: row; overflow-x: auto; gap: 6px; }
-  .nav-item { white-space: nowrap; flex: none; }
-  .sidebar .pie { flex-direction: row; align-items: center; padding: 10px 6px 0; flex-wrap: wrap; }
-}
 
 .contenido {
   flex: 999 1 560px;
@@ -213,3 +209,99 @@ body { background: #121317; }
 .punto.ok { background: #4ade80; border-color: #4ade80; color: #1c1e24; }
 
 .cargando { padding: 60px; font-size: 18px; color: var(--muted); }
+
+/* ---------- Navegación nueva ---------- */
+.barra-superior, .barra-inferior { display: none; }
+.marca-chica { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px; }
+.marca-chica span { color: #f97316; }
+.barra-inferior {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: #1c1e24;
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); justify-content: space-around;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.2);
+}
+.barra-inferior button {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 52px; border: 0; border-radius: 12px; background: transparent; color: #c9c7bf !important; font-size: 11px;
+}
+.barra-inferior button.on { background: #c2410c; color: #fff !important; font-weight: 600; }
+@media (max-width: 800px) {
+  .sidebar { display: none; }
+  .barra-inferior { display: flex; }
+  .barra-superior { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .contenido { padding: 16px 14px 96px; }
+}
+.segmentos { display: flex; gap: 4px; background: var(--track); padding: 4px; border-radius: 12px; max-width: 100%; overflow-x: auto; }
+.segmentos button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; color: var(--muted) !important; font-size: 14px; white-space: nowrap; }
+.segmentos button.on { background: var(--surface); color: var(--ink) !important; font-weight: 600; }
+
+/* ---------- Comunes nuevos ---------- */
+.btn-mini { min-height: 34px; padding: 0 10px; font-size: 12px; }
+.btn-punteado { border-style: dashed; background: transparent; align-self: flex-start; }
+.btn-icono.redondo { border-radius: 99px; background: transparent; border-color: #4a4d57; color: #f5f4ef !important; }
+.chip-chico { min-height: 36px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line3); background: var(--surface); font-size: 13px; font-weight: 600; }
+.chip-chico.on { background: var(--accentbg); border: 2px solid #f97316; }
+.emo-btn { width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 22px; padding: 0; }
+.emo-btn.on { border: 2px solid #f97316; background: var(--accentbg); }
+.link-accion { align-self: flex-start; border: 0; background: transparent; padding: 0; min-height: 32px; font-size: 13px; font-weight: 600; color: var(--accent-text) !important; text-align: left; }
+.aviso { display: inline-flex; align-items: center; min-height: 42px; padding: 0 14px; border-radius: 10px; font-size: 14px; font-weight: 600; align-self: flex-start; }
+.verde-suave { background: #dcfce7; color: #166534; }
+.naranja-suave { background: var(--accentbg); color: var(--accent-text); border: 2px solid #f97316; }
+.toast-flotante { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); padding: 10px 16px; border-radius: 999px; background: #1c1e24; color: #f5f4ef; font-size: 14px; font-weight: 600; z-index: 60; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.modal-fondo { position: fixed; inset: 0; background: rgba(15, 16, 20, 0.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+.modal { width: 100%; max-width: 540px; max-height: 88vh; overflow-y: auto; background: var(--surface); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.check.redondo { border-radius: 99px; color: #fff !important; font-weight: 700; }
+.check.on { background: #16a34a; border-color: #16a34a; }
+
+/* ---------- Semana (Tareas / Nutrición) ---------- */
+.dias-semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.dia-pill { min-height: 74px; border-radius: 14px; border: 2px solid transparent; background: #26292f; color: #f5f4ef !important; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 2px; }
+.dia-pill.hoy { border-color: #f97316; }
+.dia-pill.sel { background: #f97316; color: #1c1e24 !important; }
+.dia-pill .tilde { color: #4ade80; font-size: 15px; }
+.dia-pill.sel .tilde { color: #1c1e24; }
+.mini-barra { width: 70%; height: 4px; border-radius: 99px; background: #33363f; overflow: hidden; }
+.mini-barra span { display: block; height: 100%; background: #f97316; }
+.dia-pill.sel .mini-barra { background: rgba(28, 30, 36, 0.25); }
+.dia-pill.sel .mini-barra span { background: #1c1e24; }
+.dias-semana.claro .dia-pill { background: var(--bg); color: var(--ink) !important; }
+.dias-semana.claro .dia-pill.sel { background: #f97316; color: #1c1e24 !important; }
+.fecha-chip { width: 52px; height: 52px; border-radius: 14px; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.fecha-chip b { font-family: 'Space Grotesk', sans-serif; font-size: 22px; }
+.fecha-chip span { font-size: 10px; font-weight: 700; color: var(--muted); }
+
+/* ---------- Hábitos: vista Hoy ---------- */
+.hab-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.hab-card.hecho { background: var(--accentbg); border-color: var(--accentline); }
+.hab-icono { width: 52px; height: 52px; flex: none; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+.hab-icono.chico-icono { width: 40px; height: 40px; font-size: 21px; border-radius: 12px; }
+.hab-check { width: 52px; height: 52px; flex: none; border-radius: 99px; border: 3px solid var(--line3); background: transparent; font-size: 24px; font-weight: 700; padding: 0; }
+.hab-check.on { background: #f97316; border-color: #f97316; color: #fff !important; }
+.hab-semana { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+.pip { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--line3); color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.pip.on { background: #f97316; border-color: #f97316; }
+.pip.verde { background: #16a34a; border-color: #16a34a; }
+.badge-ok { padding: 3px 10px; border-radius: 99px; background: #dcfce7; color: #166534; font-size: 12px; font-weight: 700; }
+.badge-extra { padding: 3px 10px; border-radius: 99px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700; }
+.hab-ult7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.dia-btn { width: 100%; max-width: 40px; aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line3); background: var(--track); padding: 0; font-weight: 700; }
+.dia-btn.on { background: #ea7a4b; border-color: #ea7a4b; color: #fff !important; }
+
+/* ---------- Nutrición / Físico ---------- */
+.comida-llena { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 8px 0 14px; border-radius: 14px; background: var(--accentbg); }
+.comida-vacia { flex: 1; min-height: 56px; border-radius: 14px; border: 2px dashed var(--line3); background: transparent; font-size: 22px; color: var(--muted) !important; }
+.receta-opcion { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 0 12px; flex-wrap: nowrap; }
+.receta-card { display: flex; gap: 14px; border: 1px solid var(--line); border-radius: 16px; padding: 14px; background: var(--surface); }
+.receta-icono { width: 64px; height: 64px; flex: none; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 32px; }
+.ej-bloque { border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.num-circ { width: 24px; height: 24px; flex: none; border-radius: 99px; background: var(--track); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+
+/* ---------- Mi día ---------- */
+.mi-dia { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+.mi-dia details { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.mi-dia summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mi-dia summary::-webkit-details-marker { display: none; }
+.mi-dia summary h2 { font-size: 16px; }
+.mi-dia .chev { color: var(--muted); font-size: 13px; transition: transform 0.15s; }
+.mi-dia details[open] .chev { transform: rotate(180deg); }
+.mi-dia .cuerpo { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.agenda-item { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--bg); }
