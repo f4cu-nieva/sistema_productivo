@@ -3,6 +3,8 @@ import Ring from '../components/Ring.jsx';
 import Fuego from '../components/Fuego.jsx';
 import { aISO, hoyISO, lunesDe, sumarDias, MESES, MESES_CORTOS, DIAS_DOM } from '../lib/util.js';
 import { rachaDe, rachaGeneral, proximoHito } from '../lib/progreso.js';
+import { emojiDe, progresoMes, separarEmoji, grupoDe, GRUPOS } from '../lib/habitos.js';
+import HabitosHoy from './HabitosHoy.jsx';
 
 // Colores de cada semana del tablero: [fondo, texto, acento]
 const SEMANAS = [
@@ -15,7 +17,8 @@ const SEMANAS = [
 
 const metaDe = (h, dias) => Math.round(((h.frec || 7) * dias) / 7);
 
-export default function Habitos({ data, act }) {
+export default function Habitos({ data, act, irA }) {
+  const [vista, setVista] = useState('hoy');
   const hoyD = new Date();
   hoyD.setHours(12, 0, 0, 0);
   const hoy = hoyISO();
@@ -24,8 +27,6 @@ export default function Habitos({ data, act }) {
   const [semOff, setSemOff] = useState(0);
   const [editando, setEditando] = useState(null);
   const [nombre, setNombre] = useState('');
-  const [nuevo, setNuevo] = useState('');
-  const [nuevoFrec, setNuevoFrec] = useState(7);
   const [borrando, setBorrando] = useState(null);
 
   const hs = data.habits;
@@ -44,7 +45,7 @@ export default function Habitos({ data, act }) {
   const semDe = (d) => Math.floor((d - 1) / 7);
   const hechasEn = (h, a, b) => { let c = 0; for (let d = a; d <= b; d++) if (hecho(h, isoDia(d))) c++; return c; };
   const metaMes = hs.reduce((acc, h) => acc + metaDe(h, nDias), 0);
-  const hechasMes = hs.reduce((acc, h) => acc + Math.min(hechasEn(h, 1, nDias), metaDe(h, nDias)), 0);
+  const hechasMes = hs.reduce((acc, h) => acc + progresoMes(h, anio, mes).validas, 0);
   const pasados = diasNums.filter((d) => !futuro(fechaDia(d)));
   const conteos = pasados.map((d) => cuenta(isoDia(d)));
   const mejor = conteos.length ? Math.max(...conteos) : 0;
@@ -78,14 +79,22 @@ export default function Habitos({ data, act }) {
     <>
       <div className="encabezado">
         <div><p className="eyebrow">1% MEJOR CADA DÍA</p><h1>Hábitos</h1></div>
-        <div className="fila">
-          <button className="btn-icono" aria-label="Mes anterior" onClick={() => moverMes(-1)}>‹</button>
-          <div style={{ textAlign: 'center', minWidth: 150 }}>
-            <div className="muted chico">{anio}</div>
-            <div style={{ fontFamily: "'Space Grotesk'", fontWeight: 700, fontSize: 20 }}>{MESES[mes].toUpperCase()}</div>
-          </div>
-          <button className="btn-icono" aria-label="Mes siguiente" onClick={() => moverMes(1)}>›</button>
+        <div className="segmentos" role="tablist">
+          {[['hoy', 'Hoy'], ['constancia', 'Constancia']].map(([id, l]) => (
+            <button key={id} role="tab" aria-selected={vista === id} className={vista === id ? 'on' : ''} onClick={() => setVista(id)}>{l}</button>
+          ))}
         </div>
+      </div>
+
+      {vista === 'hoy' && <HabitosHoy data={data} act={act} irA={irA} />}
+      {vista === 'constancia' && (<>
+      <div className="fila" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn-icono" aria-label="Mes anterior" onClick={() => moverMes(-1)}>‹</button>
+        <div style={{ textAlign: 'center', minWidth: 150 }}>
+          <div className="muted chico">{anio}</div>
+          <div style={{ fontFamily: "'Space Grotesk'", fontWeight: 700, fontSize: 20 }}>{MESES[mes].toUpperCase()}</div>
+        </div>
+        <button className="btn-icono" aria-label="Mes siguiente" onClick={() => moverMes(1)}>›</button>
       </div>
 
       <div className="grid" style={{ '--min': '160px' }}>
@@ -135,7 +144,7 @@ export default function Habitos({ data, act }) {
             {hs.map((h) => {
               const n = semana.filter((d) => hecho(h, aISO(d))).length;
               return [
-                <span key={h.id + 'n'} style={{ fontWeight: 500 }}>{h.name}</span>,
+                <span key={h.id + 'n'} style={{ fontWeight: 500 }}>{emojiDe(h)} {h.name}</span>,
                 ...semana.map((d) => {
                   const iso = aISO(d);
                   if (futuro(d)) return <span key={h.id + iso} className="celda futuro" />;
@@ -206,12 +215,15 @@ export default function Habitos({ data, act }) {
                 {editando === h.id ? (
                   <>
                     <input value={nombre} onChange={(e) => setNombre(e.target.value)} aria-label="Nuevo nombre" style={{ flex: 1, minWidth: 0, minHeight: 34 }}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { if (nombre.trim()) act.renombrarHabito(h.id, nombre.trim()); setEditando(null); } }} />
-                    <button className="btn primario" style={{ minHeight: 34, padding: '0 8px' }} onClick={() => { if (nombre.trim()) act.renombrarHabito(h.id, nombre.trim()); setEditando(null); }}>OK</button>
+                      onKeyDown={(e) => { if (e.key === 'Enter') { if (nombre.trim()) { const r = separarEmoji(nombre); act.renombrarHabito(h.id, r.resto || nombre.trim(), r.emo); } setEditando(null); } }} />
+                    <select aria-label="Grupo" value={grupoDe(h)} style={{ minHeight: 34, padding: '0 4px', fontSize: 13 }} onChange={(e) => act.cambiarGrupoHabito(h.id, e.target.value)}>
+                      {GRUPOS.map((g) => <option key={g.id} value={g.id}>{g.emo}</option>)}
+                    </select>
+                    <button className="btn primario" style={{ minHeight: 34, padding: '0 8px' }} onClick={() => { if (nombre.trim()) { const r = separarEmoji(nombre); act.renombrarHabito(h.id, r.resto || nombre.trim(), r.emo); } setEditando(null); }}>OK</button>
                   </>
                 ) : (
                   <button style={{ flex: 1, border: 0, background: 'transparent', textAlign: 'left', fontSize: 14, fontWeight: 500, padding: '4px 0' }}
-                    onClick={() => { setEditando(h.id); setNombre(h.name); }}>{h.name}</button>
+                    onClick={() => { setEditando(h.id); setNombre(h.name); }}>{emojiDe(h)} {h.name}</button>
                 )}
                 {borrando === h.id ? (
                   <button className="pill" style={{ border: 0, background: '#b91c1c', color: '#fff' }} onClick={() => { act.borrarHabito(h.id); setBorrando(null); }}>¿Borrar?</button>
@@ -240,19 +252,6 @@ export default function Habitos({ data, act }) {
               }),
             ])}
           </div>
-        </div>
-        <div className="fila abajo" style={{ paddingTop: 10, borderTop: '1px solid var(--line2)' }}>
-          <label className="campo" style={{ flex: '1 1 220px' }}>
-            Nuevo hábito
-            <input value={nuevo} onChange={(e) => setNuevo(e.target.value)} placeholder="Ej: Practicar inglés 20 min"
-              onKeyDown={(e) => { if (e.key === 'Enter') { act.agregarHabito(nuevo, nuevoFrec); setNuevo(''); } }} />
-          </label>
-          <label className="campo">
-            Veces por semana
-            <input type="number" min="1" max="7" value={nuevoFrec} style={{ width: 90 }}
-              onChange={(e) => setNuevoFrec(Math.min(7, Math.max(1, parseInt(e.target.value, 10) || 7)))} />
-          </label>
-          <button className="btn primario" onClick={() => { act.agregarHabito(nuevo, nuevoFrec); setNuevo(''); }}>Agregar hábito</button>
         </div>
       </section>
 
@@ -306,6 +305,7 @@ export default function Habitos({ data, act }) {
           FREC es cuántas veces por semana querés cumplir cada hábito (diario = 7). Los porcentajes se calculan contra esa frecuencia: cumplir 2 de 2 es 100% aunque no lo hagas todos los días. Tocá el nombre para renombrar y la × para borrar.
         </p>
       </section>
+      </>)}
     </>
   );
 }

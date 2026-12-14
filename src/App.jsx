@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import Sidebar from './components/Sidebar.jsx';
+import Sidebar, { BarraInferior, SubPestanas, BarraSuperior } from './components/Sidebar.jsx';
 import Inicio from './pages/Inicio.jsx';
 import Pomodoro from './pages/Pomodoro.jsx';
 import Habitos from './pages/Habitos.jsx';
@@ -9,6 +9,10 @@ import Facultad from './pages/Facultad.jsx';
 import Finanzas from './pages/Finanzas.jsx';
 import Revision from './pages/Revision.jsx';
 import Calendario from './pages/Calendario.jsx';
+import Nutricion from './pages/Nutricion.jsx';
+import Fisico from './pages/Fisico.jsx';
+import { nutricionInicial, fisicoInicial } from './lib/salud.js';
+import { esEntreno } from './lib/habitos.js';
 import { hoyISO, nuevoId } from './lib/util.js';
 
 // Misma clave que la versión anterior: así se conservan todos los datos de Firebase.
@@ -32,6 +36,8 @@ const DATOS_INICIALES = {
   pomoDescanso: 5,
   theme: 'claro',
   finance: { metaAhorro: 0, fijos: [], movimientos: {}, ahorros: [], guardado: [] },
+  nutricion: nutricionInicial(),
+  fisico: fisicoInicial(),
 };
 
 // Migraciones de versiones anteriores (las mismas que tenía la app original)
@@ -44,7 +50,8 @@ const migrar = (g) => {
     }));
   }
   if (g.tasks) {
-    g.tasks = g.tasks.map((t) => (t.status ? t : { ...t, status: t.done ? 'done' : 'todo' }));
+    // Las tareas del tablero viejo no tienen día: quedan en "Sin fecha"
+    g.tasks = g.tasks.map((t) => ({ dia: null, ...(t.status ? t : { ...t, status: t.done ? 'done' : 'todo' }) }));
   }
   if (g.events) {
     const mapaColor = { csharp: 'violeta', facu: 'celeste', trabajo: 'ambar', personal: 'verde' };
@@ -76,6 +83,8 @@ export default function App() {
             ...DATOS_INICIALES,
             ...guardado,
             finance: { ...DATOS_INICIALES.finance, ...(guardado.finance || {}) },
+            nutricion: { ...DATOS_INICIALES.nutricion, ...(guardado.nutricion || {}) },
+            fisico: { ...DATOS_INICIALES.fisico, ...(guardado.fisico || {}) },
           });
         }
       } catch {
@@ -109,23 +118,29 @@ export default function App() {
           h.id === id ? { ...h, log: { ...h.log, [fecha]: !h.log?.[fecha] } } : h
         ),
       })),
-    renombrarHabito: (id, name) =>
-      parche((d) => ({ habits: d.habits.map((h) => (h.id === id ? { ...h, name } : h)) })),
+    renombrarHabito: (id, name, emo) =>
+      parche((d) => ({ habits: d.habits.map((h) => (h.id === id ? { ...h, name, ...(emo ? { emo } : {}) } : h)) })),
+    cambiarGrupoHabito: (id, cat) =>
+      parche((d) => ({ habits: d.habits.map((h) => (h.id === id ? { ...h, cat } : h)) })),
     cambiarFrecHabito: (id, frec) =>
       parche((d) => ({ habits: d.habits.map((h) => (h.id === id ? { ...h, frec } : h)) })),
-    agregarHabito: (name, frec = 7) => {
+    agregarHabito: (name, frec = 7, cat, emo) => {
       if (!name.trim()) return;
-      parche((d) => ({ habits: [...d.habits, { id: nuevoId('h'), name: name.trim(), frec, log: {} }] }));
+      parche((d) => ({ habits: [...d.habits, { id: nuevoId('h'), name: name.trim(), frec, log: {}, ...(cat ? { cat } : {}), ...(emo ? { emo } : {}) }] }));
     },
     borrarHabito: (id) => parche((d) => ({ habits: d.habits.filter((h) => h.id !== id) })),
 
     // Tareas
-    agregarTarea: (text, cat, pri) => {
-      if (!text.trim()) return;
+    agregarTarea: ({ text, cat = 'personal', pri = 'normal', dia = null, hora, fin }) => {
+      if (!text || !text.trim()) return;
       parche((d) => ({
-        tasks: [{ id: nuevoId('t'), text: text.trim(), cat, pri, status: 'todo', done: false }, ...d.tasks],
+        tasks: [...d.tasks, { id: nuevoId('t'), text: text.trim(), cat, pri, status: 'todo', done: false, dia, ...(hora ? { hora, fin } : {}) }],
       }));
     },
+    actualizarTarea: (id, cambios) =>
+      parche((d) => ({ tasks: d.tasks.map((t) => (t.id === id ? { ...t, ...cambios } : t)) })),
+    traerPendientes: (desde, hasta) =>
+      parche((d) => ({ tasks: d.tasks.map((t) => (t.dia === desde && t.status !== 'done' ? { ...t, dia: hasta } : t)) })),
     moverTarea: (id, status) =>
       parche((d) => ({
         tasks: d.tasks.map((t) => (t.id === id ? { ...t, status, done: status === 'done' } : t)),
@@ -163,6 +178,27 @@ export default function App() {
     // Calendario (usa el mismo campo "events" que la agenda anterior)
     actualizarEventos: (events) => parche(() => ({ events })),
 
+    // Salud
+    actualizarNutricion: (cambios) => parche((d) => ({ nutricion: { ...d.nutricion, ...cambios } })),
+    actualizarFisico: (cambios) => parche((d) => ({ fisico: { ...d.fisico, ...cambios } })),
+    // Marca el entrenamiento del día y tilda también el hábito "Entrenar"
+    marcarEntreno: (r, fecha) =>
+      parche((d) => {
+        const hab = d.habits.find(esEntreno);
+        return {
+          fisico: { ...d.fisico, entrenos: [...(d.fisico.entrenos || []).filter((e) => e.f !== fecha), { id: nuevoId('e'), f: fecha, rid: r.id, rutina: r.n, ej: r.ej.map((x) => ({ ...x })) }] },
+          habits: hab ? d.habits.map((h) => (h.id === hab.id ? { ...h, log: { ...h.log, [fecha]: true } } : h)) : d.habits,
+        };
+      }),
+    desmarcarEntreno: (fecha) =>
+      parche((d) => {
+        const hab = d.habits.find(esEntreno);
+        return {
+          fisico: { ...d.fisico, entrenos: (d.fisico.entrenos || []).filter((e) => e.f !== fecha) },
+          habits: hab ? d.habits.map((h) => (h.id === hab.id ? { ...h, log: { ...h.log, [fecha]: false } } : h)) : d.habits,
+        };
+      }),
+
     // Revisión
     guardarRevision: (weekKey, rev) => parche((d) => ({ reviews: { ...d.reviews, [weekKey]: rev } })),
 
@@ -186,6 +222,8 @@ export default function App() {
     <div className={'app' + (oscuro ? ' oscuro' : '')}>
       <Sidebar tab={tab} setTab={setTab} oscuro={oscuro} cambiarTema={act.cambiarTema} />
       <main className="contenido">
+        <BarraSuperior setTab={setTab} oscuro={oscuro} cambiarTema={act.cambiarTema} />
+        <SubPestanas tab={tab} setTab={setTab} />
         {errorGuardado && (
           <div role="alert" className="card" style={{ background: 'var(--redbg)' }}>
             No se pudieron guardar los últimos cambios. Revisá tu conexión.
@@ -200,10 +238,13 @@ export default function App() {
         {tab === 'metas' && <Metas {...props} />}
         {tab === 'tareas' && <Tareas {...props} />}
         {tab === 'calendario' && <Calendario {...props} />}
+        {tab === 'nutricion' && <Nutricion {...props} />}
+        {tab === 'fisico' && <Fisico {...props} />}
         {tab === 'facu' && <Facultad {...props} />}
         {tab === 'finanzas' && <Finanzas {...props} />}
         {tab === 'revision' && <Revision {...props} />}
       </main>
+      <BarraInferior tab={tab} setTab={setTab} />
     </div>
   );
 }

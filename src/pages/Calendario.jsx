@@ -28,7 +28,7 @@ const sumarISO = (iso, n) => aISO(sumarDias(deISO(iso), n));
 
 // Los eventos se guardan con el mismo formato que la agenda anterior:
 // puntual → { tipo: 'puntual', fecha }   ·   fijo → { tipo: 'fijo', dias: [0..6], desde? }
-const ocurre = (e, iso) => {
+export const ocurre = (e, iso) => {
   if (e.tipo === 'fijo') {
     return (e.dias || []).includes(idxLunes(iso)) && (!e.desde || iso >= e.desde)
       && (!e.hasta || iso <= e.hasta) && !(e.excepciones || []).includes(iso);

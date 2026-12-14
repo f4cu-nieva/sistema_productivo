@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import Ring from '../components/Ring.jsx';
 import Fuego from '../components/Fuego.jsx';
+import MiDia from '../components/MiDia.jsx';
 import { hoyISO, lunesDe, diasSemana, fmtMin, fmtPlata, fmtFecha, diasHasta, claveMes, CATEGORIAS, MESES } from '../lib/util.js';
 import { calcularXP, rachaGeneral, calcularLogros, pctMeta, totalGuardado, XP } from '../lib/progreso.js';
 
@@ -32,7 +33,6 @@ export default function Inicio({ data, act, irA }) {
 
   const habitosHoy = data.habits.filter((h) => h.log?.[hoy]).length;
   const pendientes = data.tasks.filter((t) => t.status !== 'done');
-  const proximas = [...pendientes.filter((t) => t.status === 'doing'), ...pendientes.filter((t) => t.status === 'todo')].slice(0, 4);
 
   const parciales = (data.subjects || [])
     .flatMap((s) => (s.parciales || []).map((p) => ({ ...p, materia: s.name })))
@@ -50,15 +50,6 @@ export default function Inicio({ data, act, irA }) {
   const metasActivas = (data.goals || []).map((g) => ({ ...g, pct: pctMeta(g, fin) })).filter((g) => g.pct < 100);
   const proxMeta = metasActivas.sort((a, b) => b.pct - a.pct)[0];
 
-  const toggleHoy = (h) => {
-    act.toggleHabito(h.id, hoy);
-    avisar(h.log?.[hoy] ? `−${XP.habito} XP` : `+${XP.habito} XP`);
-  };
-  const completar = (t) => {
-    act.moverTarea(t.id, 'done');
-    avisar(`+${XP.tarea} XP · tarea terminada`);
-  };
-
   return (
     <>
       <div className="encabezado">
@@ -66,12 +57,14 @@ export default function Inicio({ data, act, irA }) {
           <p className="muted" style={{ margin: 0 }}>
             {ahora.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}
           </p>
-          <h1 style={{ fontSize: 36 }}>Hola, Facu</h1>
+          <h1 style={{ fontSize: 36 }}>Hola Facu</h1>
         </div>
         <button className="btn primario" style={{ minHeight: 48 }} onClick={() => irA('pomodoro')}>
           Empezar a estudiar
         </button>
       </div>
+
+      <MiDia data={data} act={act} irA={irA} avisar={avisar} />
 
       {/* Progreso: nivel, XP, racha, logros */}
       <section className="card oscura" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 24 }}>
@@ -170,29 +163,6 @@ export default function Inicio({ data, act, irA }) {
               </div>
             );
           })}
-        </section>
-
-        <section className="card">
-          <h2>Marcá tus hábitos de hoy</h2>
-          <div className="fila">
-            {data.habits.map((h) => (
-              <button key={h.id} className={'chip' + (h.log?.[hoy] ? ' on' : '')} aria-pressed={!!h.log?.[hoy]} onClick={() => toggleHoy(h)}>
-                {h.log?.[hoy] ? '✓ ' : ''}{h.name}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="card">
-          <div className="fila entre"><h2>Próximas tareas</h2><button className="link-oculto" style={{ color: 'var(--link)' }} onClick={() => irA('tareas')}>Ver tablero</button></div>
-          {proximas.length === 0 && <p className="vacio">No te quedan tareas pendientes.</p>}
-          {proximas.map((t) => (
-            <div key={t.id} className="lista-item">
-              <button className="check" aria-label={`Completar ${t.text}`} onClick={() => completar(t)} />
-              <span style={{ flex: 1 }}>{t.text}</span>
-              <span className="pill" style={{ background: '#ffedd5', color: '#9a3412' }}>{CATEGORIAS.find((c) => c.id === t.cat)?.label}</span>
-            </div>
-          ))}
         </section>
 
         <section className="card">
