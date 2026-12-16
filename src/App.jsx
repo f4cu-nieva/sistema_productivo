@@ -150,6 +150,7 @@ export default function App() {
     // Estudio / Pomodoro
     registrarPomo: (mid, minutos) =>
       parche((d) => ({
+        pomoHist: [...(d.pomoHist || []).filter((x) => x.f >= hoy), { f: hoy, min: minutos, mid: mid || null }],
         pomoLog: { ...d.pomoLog, [hoy]: (d.pomoLog[hoy] || 0) + 1 },
         studyLog: { ...d.studyLog, [hoy]: (d.studyLog[hoy] || 0) + minutos },
         subjects: (d.subjects || []).map((s) =>
@@ -158,6 +159,23 @@ export default function App() {
             : s
         ),
       })),
+    // Deshace el último pomodoro de hoy (por si se registró por error)
+    quitarPomo: (minPorDefecto) =>
+      parche((d) => {
+        if (!(d.pomoLog[hoy] > 0)) return {};
+        const hist = (d.pomoHist || []).filter((x) => x.f === hoy);
+        const ult = hist[hist.length - 1] || { min: minPorDefecto, mid: null };
+        const resto = [...(d.pomoHist || [])];
+        if (hist.length) resto.splice(resto.lastIndexOf(ult), 1);
+        return {
+          pomoHist: resto,
+          pomoLog: { ...d.pomoLog, [hoy]: d.pomoLog[hoy] - 1 },
+          studyLog: { ...d.studyLog, [hoy]: Math.max(0, (d.studyLog[hoy] || 0) - ult.min) },
+          subjects: (d.subjects || []).map((s) =>
+            s.id === ult.mid ? { ...s, horasLog: { ...(s.horasLog || {}), [hoy]: Math.max(0, ((s.horasLog || {})[hoy] || 0) - ult.min) } } : s
+          ),
+        };
+      }),
     sumarEstudio: (min) =>
       parche((d) => ({ studyLog: { ...d.studyLog, [hoy]: (d.studyLog[hoy] || 0) + min } })),
     cambiarMeta: (horas) => parche(() => ({ studyGoal: horas })),

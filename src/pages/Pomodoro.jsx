@@ -62,10 +62,14 @@ export default function Pomodoro({ data, act, visible }) {
   const ref = useRef({});
   ref.current = { act, modo, materia, foco, desc, data };
 
+  const [confirmarCorte, setConfirmarCorte] = useState(false);
+
+  // Solo se llama cuando el reloj llega a cero: ahí se suma el tiempo y los XP
   const terminar = () => {
     const { act: a, modo: m, materia: mat, foco: f, desc: d, data: dt } = ref.current;
     pitido();
     setFinEn(null);
+    setConfirmarCorte(false);
     if (m === 'foco') {
       a.registrarPomo(mat === 'general' ? null : mat, f);
       const nombre = (dt.subjects || []).find((s) => s.id === mat)?.name || 'estudio general';
@@ -77,6 +81,21 @@ export default function Pomodoro({ data, act, visible }) {
       setModo('foco');
       setRestante(f * 60);
     }
+  };
+
+  // Cortar antes de tiempo: no se suma nada
+  const cortar = () => {
+    if (modo !== 'foco') {
+      setFinEn(null); setConfirmarCorte(false);
+      setAviso('Salteaste el descanso.');
+      setModo('foco'); setRestante(foco * 60);
+      return;
+    }
+    if (restante >= foco * 60) return;
+    if (!confirmarCorte) { setConfirmarCorte(true); return; }
+    setFinEn(null); setConfirmarCorte(false);
+    setAviso('Cortaste el pomodoro antes de tiempo: no se sumó tiempo ni XP.');
+    setRestante(foco * 60);
   };
 
   useEffect(() => {
@@ -160,7 +179,14 @@ export default function Pomodoro({ data, act, visible }) {
               {corriendo ? 'Pausar' : 'Iniciar'}
             </button>
             <button className="btn fantasma" style={{ minHeight: 52 }} onClick={() => { setFinEn(null); setRestante(total); }}>Reiniciar</button>
-            <button className="btn fantasma" style={{ minHeight: 52 }} onClick={terminar}>Terminar</button>
+            {confirmarCorte ? (
+              <>
+                <button className="btn" style={{ minHeight: 52, background: '#b91c1c', color: '#fff', borderColor: '#b91c1c' }} onClick={cortar}>Sí, cortar (no suma)</button>
+                <button className="btn fantasma" style={{ minHeight: 52 }} onClick={() => setConfirmarCorte(false)}>Seguir</button>
+              </>
+            ) : (
+              <button className="btn fantasma" style={{ minHeight: 52 }} onClick={cortar}>{modo === 'foco' ? 'Terminar' : 'Saltear descanso'}</button>
+            )}
             <button className="btn fantasma" style={{ minHeight: 52 }} onClick={pantallaCompleta}>
               {completa ? 'Salir de pantalla completa' : 'Pantalla completa'}
             </button>
@@ -205,7 +231,10 @@ export default function Pomodoro({ data, act, visible }) {
           </section>
           <section className="card">
             <h2>Hoy · {data.pomoLog[hoy] || 0} {(data.pomoLog[hoy] || 0) === 1 ? 'pomodoro' : 'pomodoros'}</h2>
-            <p className="vacio">Cada pomodoro de foco se suma solo a tus horas de estudio y a la materia elegida. La pantalla queda encendida mientras corre.</p>
+            <p className="vacio">Solo se suman los pomodoros que llegan a cero: si lo terminás antes, no cuenta ni da XP. La pantalla queda encendida mientras corre.</p>
+            {(data.pomoLog[hoy] || 0) > 0 && (
+              <button className="link-accion" style={{ color: 'var(--red)' }} onClick={() => { act.quitarPomo(foco); setAviso('Quité el último pomodoro de hoy.'); }}>Quitar el último pomodoro (si se registró por error)</button>
+            )}
             {registro.map((r) => (
               <div key={r.n} className="lista-item fila entre" style={{ flexWrap: 'nowrap' }}><span>{r.n}</span><b style={{ whiteSpace: 'nowrap' }}>{r.min} min</b></div>
             ))}
