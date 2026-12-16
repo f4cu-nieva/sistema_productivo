@@ -69,5 +69,51 @@ export const gymPlanificado = (data, iso) => {
   return rutinasDelDia(data.fisico, iso).length > 0;
 };
 
-export const fmtKg = (kg) => (kg ? `${String(kg).replace('.', ',')} kg` : 'corporal');
+export const fmtKg = (kg) => (kg == null ? 'cargá el peso' : kg ? `${String(kg).replace('.', ',')} kg` : 'corporal');
 export const aNum = (v) => { const x = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(x) ? null : x; };
+
+// ---------- Plantillas listas para cargar con un toque ----------
+// Sección de la lista de compras según el nombre del ingrediente
+const SECCION_POR_PALABRA = [
+  [/pollo|pechuga|muslo|h[ií]gado|carne|nalga|bife|cerdo|milanesa/i, 'Carnicería'],
+  [/huevo|leche|yogur|queso|manteca|crema/i, 'Lácteos y huevos'],
+  [/tomate|zanahoria|zucchini|morr[oó]n|espinaca|acelga|papa|batata|zapallo|cebolla|lechuga|palta|lim[oó]n|kiwi|banana|manzana|naranja|mandarina|frutilla|ajo|verdura|fruta/i, 'Verdulería'],
+  [/detergente|lavandina|jab[oó]n|esponja|papel/i, 'Limpieza'],
+  [/arroz|avena|granola|ch[ií]a|at[uú]n|sardina|fideo|harina|aceite|sal\b|piment[oó]n|or[eé]gano|az[uú]car|nuez|nueces|ciruela|lata|pan\b|miel|man[ií]/i, 'Almacén'],
+];
+export const seccionDe = (nombre) => (SECCION_POR_PALABRA.find(([re]) => re.test(nombre || '')) || [])[1] || 'Otros';
+
+const ing = (lista) => lista.split(',').map((x) => x.trim()).filter(Boolean).map((n) => ({ n: n.charAt(0).toUpperCase() + n.slice(1), cat: seccionDe(n) }));
+
+export const RECETAS_PLAN = [
+  { id: 'p-tortilla-avena', n: 'Tortilla de avena', emo: '🥞', min: 10, por: 2, mac: [28, 45, 9, 22], tags: ['Alta en proteína', 'Alta en fibra', 'Vegetariana'], ing: ing('huevos, avena, leche, chía, kiwi') },
+  { id: 'p-avena-cocida', n: 'Avena cocida con kiwi y chía', emo: '🥣', min: 5, por: 2, mac: [16, 53, 9, 12], tags: ['Alta en fibra', 'Vegetariana'], ing: ing('avena, leche, chía, kiwi, huevos') },
+  { id: 'p-yogur-granola', n: 'Yogur con granola y kiwi', emo: '🥤', min: 2, por: 2, mac: [20, 44, 5, 11], tags: ['Alta en proteína', 'Vegetariana'], ing: ing('yogur griego, granola, kiwi') },
+  { id: 'p-higado-papas', n: 'Hígado con morrón y papas', emo: '🥩', min: 45, por: 4, mac: [33, 38, 4, 11], tags: ['Alta en proteína'], ing: ing('hígado, papa, morrón rojo, limón, aceite, sal') },
+  { id: 'p-pollo-salteado', n: 'Pollo salteado con verduras y arroz', emo: '🥢', min: 40, por: 6, mac: [46, 58, 7, 11], tags: ['Alta en proteína', 'Alta en fibra'], ing: ing('pechuga de pollo, arroz integral, zanahoria, zucchini, morrón rojo, tomate, limón, aceite, orégano, sal') },
+  { id: 'p-pollo-horno', n: 'Pollo al horno con batata y espinaca', emo: '🍗', min: 45, por: 5, mac: [52, 34, 8, 10], tags: ['Alta en proteína', 'Alta en fibra'], ing: ing('pechuga de pollo, batata, espinaca, limón, ajo, pimentón, aceite, sal') },
+  { id: 'p-atun-huevo', n: 'Atún con huevo, palta y tomate', emo: '🥗', min: 10, por: 2, mac: [42, 13, 7, 21], tags: ['Alta en proteína'], ing: ing('atún, huevos, palta, tomate, limón, sal') },
+];
+
+// kg: null = todavía no cargaste el peso que usás; 0 = peso corporal
+const X = (n, series, reps, kg = null) => ({ n, series, reps, kg });
+export const RUTINAS_CASA = [
+  { id: 'c-torso-a', n: 'Torso A · empuje', emo: '💪', dias: [0], ej: [
+    X('Press de pecho con mancuernas en el piso', 4, 10), X('Press militar sentado con mancuernas', 4, 10),
+    X('Remo con mancuerna a una mano', 3, 11), X('Flexiones', 3, 12, 0), X('Elevaciones laterales', 3, 13),
+    X('Aperturas con mancuernas en el piso', 3, 13), X('Extensión de tríceps sobre la cabeza', 3, 11),
+    X('Fondos de tríceps en silla', 2, 12, 0), X('Face pull con banda', 3, 15, 0)] },
+  { id: 'c-pierna-a', n: 'Pierna A · cuádriceps', emo: '🦵', dias: [2], ej: [
+    X('Sentadilla goblet', 4, 12), X('Sentadilla búlgara', 3, 10), X('Peso muerto rumano con mancuernas', 3, 11),
+    X('Step-up a una silla', 3, 10), X('Zancadas hacia atrás', 3, 10), X('Sentadilla con banda y pausa', 2, 18, 0),
+    X('Gemelos a una pierna', 4, 13), X('Rueda abdominal', 3, 8, 0)] },
+  { id: 'c-torso-b', n: 'Torso B · tracción', emo: '🧗', dias: [4], ej: [
+    X('Remo inclinado con mancuernas', 4, 10), X('Jalón con banda', 4, 13, 0), X('Remo con mancuerna a una mano', 3, 11),
+    X('Press inclinado con mancuernas', 3, 11), X('Pullover con mancuerna', 3, 12), X('Curl con mancuernas', 3, 11),
+    X('Curl martillo', 3, 11), X('Pájaros con mancuernas', 3, 13), X('Face pull con banda', 2, 15, 0)] },
+  { id: 'c-pierna-b', n: 'Pierna B · glúteo y femoral', emo: '🍑', dias: [6], ej: [
+    X('Peso muerto rumano con mancuernas', 4, 10), X('Hip thrust con mancuerna', 4, 12), X('Sentadilla búlgara inclinada', 3, 10),
+    X('Peso muerto a una pierna', 3, 10), X('Curl femoral con banda', 3, 18, 0), X('Patada de glúteo con banda', 2, 15, 0),
+    X('Caminata lateral con banda', 2, 15, 0), X('Rueda abdominal', 4, 8, 0), X('Pallof press con banda', 3, 12, 0)] },
+  { id: 'c-cardio', n: 'Cardio en la cinta', emo: '🏃', dias: [1, 3, 5], ej: [X('Cinta (minutos)', 1, 45, 0)] },
+];

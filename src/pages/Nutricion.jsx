@@ -3,7 +3,7 @@ import { hoyISO, deISO, nuevoId, MESES } from '../lib/util.js';
 import { separarEmoji } from '../lib/habitos.js';
 import {
   COMIDAS, SECCIONES_COMPRA, TAGS_RECETA, EMOJIS_RECETA, semanaDe, listaCompras,
-  gymPlanificado, entrenoHecho, rutinasDelDia, aNum,
+  gymPlanificado, entrenoHecho, rutinasDelDia, aNum, seccionDe, RECETAS_PLAN,
 } from '../lib/salud.js';
 
 const DOW = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
@@ -214,7 +214,7 @@ function NuevaReceta({ guardar, recetas, cerrar, avisar }) {
       id: nuevoId('r'), n: resto.charAt(0).toUpperCase() + resto.slice(1), emo: e || emo || '🍳',
       min: parseInt(min, 10) || 30, por: parseInt(por, 10) || 1,
       mac: mac.map((v) => aNum(v)), tags,
-      ing: ing.split(',').map((x) => x.trim()).filter(Boolean).map((x) => ({ n: x.charAt(0).toUpperCase() + x.slice(1), cat: 'Otros' })),
+      ing: ing.split(',').map((x) => x.trim()).filter(Boolean).map((x) => ({ n: x.charAt(0).toUpperCase() + x.slice(1), cat: seccionDe(x) })),
     };
     guardar({ recetas: [...recetas, r] });
     avisar('Receta guardada');
@@ -269,6 +269,16 @@ function Recetas({ nut, guardar, avisar }) {
   return (
     <section className="card">
       <div className="fila entre"><h2>Recetas · {recetas.length}</h2><button className="btn primario" onClick={() => setNueva(true)}>+ Receta</button></div>
+      {RECETAS_PLAN.some((p) => !recetas.some((r) => r.id === p.id || r.n.toLowerCase() === p.n.toLowerCase())) && (
+        <div className="aviso naranja-suave" style={{ flexWrap: 'wrap', gap: 10, padding: '10px 14px', height: 'auto' }}>
+          <span>🍽️ ¿Usás el plan de hierro y buen tránsito? Carga sus 7 recetas con ingredientes y macros.</span>
+          <button className="btn primario btn-mini" onClick={() => {
+            const faltan = RECETAS_PLAN.filter((p) => !recetas.some((r) => r.id === p.id || r.n.toLowerCase() === p.n.toLowerCase()));
+            guardar({ recetas: [...recetas, ...faltan] });
+            avisar(`${faltan.length} recetas cargadas`);
+          }}>Cargar recetas del plan</button>
+        </div>
+      )}
       <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nombre o ingrediente" aria-label="Buscar recetas" />
       <div className="fila" style={{ gap: 6 }}>
         {['Todas', ...TAGS_RECETA].map((t) => <button key={t} className={'chip-chico' + (filtro === t ? ' on' : '')} aria-pressed={filtro === t} onClick={() => setFiltro(t)}>{t}</button>)}

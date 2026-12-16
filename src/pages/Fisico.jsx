@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { aISO, hoyISO, deISO, lunesDe, sumarDias, nuevoId, MESES_CORTOS } from '../lib/util.js';
 import { esEntreno } from '../lib/habitos.js';
-import { EMOJIS_RUTINA, rutinasDelDia, idxLunes, fmtKg, aNum } from '../lib/salud.js';
+import { EMOJIS_RUTINA, rutinasDelDia, idxLunes, fmtKg, aNum, RUTINAS_CASA } from '../lib/salud.js';
 
 const DLL = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const DOWL = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -131,6 +131,16 @@ function Entrenamiento({ data, act, avisar }) {
         <section className="card" style={{ flex: '999 1 420px' }}>
           <div className="fila entre"><h2>Mis rutinas</h2><button className="btn" onClick={() => setEd({ id: null, n: '', emo: '💪', dias: [], ej: [{ n: '', series: '3', reps: '10', kg: '' }] })}>+ Nueva</button></div>
           <p className="muted chico" style={{ margin: 0 }}>Las armás una vez. Si un día subís el peso, tocás Editar y cambiás el número.</p>
+          {!rutinas.some((r) => r.id.startsWith('c-')) && (
+            <div className="aviso naranja-suave" style={{ flexWrap: 'wrap', gap: 10, padding: '10px 14px', height: 'auto' }}>
+              <span>🏠 ¿Usás el plan de entrenamiento en casa? Carga las 5 rutinas (torso, pierna y cardio) con sus días.</span>
+              <button className="btn primario btn-mini" onClick={() => {
+                const sinEjemplos = rutinas.filter((r) => !['pecho', 'espalda', 'piernas'].includes(r.id));
+                act.actualizarFisico({ rutinas: [...sinEjemplos, ...RUTINAS_CASA] });
+                avisar('Rutinas cargadas · editá cada una para poner tus pesos');
+              }}>Cargar plan en casa</button>
+            </div>
+          )}
           <div className="grid" style={{ '--min': '230px', gap: 10 }}>
             {rutinas.map((r) => (
               <div key={r.id} className="ej-bloque">

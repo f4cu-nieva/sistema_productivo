@@ -202,7 +202,8 @@ export default function App() {
     // Marca el entrenamiento del día y tilda también el hábito "Entrenar"
     marcarEntreno: (r, fecha) =>
       parche((d) => {
-        const hab = d.habits.find(esEntreno);
+        // El cardio tilda el hábito "Cardio" si existe; el resto, "Entrenar"
+        const hab = (/cardio|cinta|correr/i.test(r.n) && d.habits.find((h) => /cardio/i.test(h.name))) || d.habits.find(esEntreno);
         return {
           fisico: { ...d.fisico, entrenos: [...(d.fisico.entrenos || []).filter((e) => e.f !== fecha), { id: nuevoId('e'), f: fecha, rid: r.id, rutina: r.n, ej: r.ej.map((x) => ({ ...x })) }] },
           habits: hab ? d.habits.map((h) => (h.id === hab.id ? { ...h, log: { ...h.log, [fecha]: true } } : h)) : d.habits,
@@ -210,7 +211,8 @@ export default function App() {
       }),
     desmarcarEntreno: (fecha) =>
       parche((d) => {
-        const hab = d.habits.find(esEntreno);
+        const e = (d.fisico.entrenos || []).find((x) => x.f === fecha);
+        const hab = (e && /cardio|cinta|correr/i.test(e.rutina) && d.habits.find((h) => /cardio/i.test(h.name))) || d.habits.find(esEntreno);
         return {
           fisico: { ...d.fisico, entrenos: (d.fisico.entrenos || []).filter((e) => e.f !== fecha) },
           habits: hab ? d.habits.map((h) => (h.id === hab.id ? { ...h, log: { ...h.log, [fecha]: false } } : h)) : d.habits,
