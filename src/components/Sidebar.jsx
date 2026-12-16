@@ -10,7 +10,7 @@ export const GRUPOS = [
 
 export const grupoDeTab = (tab) => GRUPOS.find((g) => g.tabs.some(([t]) => t === tab));
 
-export default function Sidebar({ tab, setTab, oscuro, cambiarTema }) {
+export default function Sidebar({ tab, setTab, oscuro, cambiarTema, abrirImportar }) {
   const activo = grupoDeTab(tab)?.id;
   return (
     <aside className="sidebar">
@@ -24,6 +24,7 @@ export default function Sidebar({ tab, setTab, oscuro, cambiarTema }) {
         ))}
       </nav>
       <div className="pie">
+        <button className="btn-tema" onClick={abrirImportar}>📥 Importar desde Claude</button>
         <button className="btn-tema" onClick={cambiarTema}>{oscuro ? 'Modo claro' : 'Modo oscuro'}</button>
         <button className="link-oculto" onClick={() => setTab('revision')}>Revisión semanal</button>
         <span>Sincronizado con Firebase</span>
@@ -33,11 +34,12 @@ export default function Sidebar({ tab, setTab, oscuro, cambiarTema }) {
 }
 
 // Celular: marca + modo oscuro + revisión arriba
-export function BarraSuperior({ setTab, oscuro, cambiarTema }) {
+export function BarraSuperior({ setTab, oscuro, cambiarTema, abrirImportar }) {
   return (
     <div className="barra-superior">
       <span className="marca-chica">Sistema<span>.</span>Productivo</span>
       <span className="fila" style={{ gap: 6 }}>
+        <button className="btn-icono" aria-label="Importar desde Claude" onClick={abrirImportar}>📥</button>
         <button className="btn-icono" aria-label="Revisión semanal" onClick={() => setTab('revision')}>📋</button>
         <button className="btn-icono" aria-label={oscuro ? 'Modo claro' : 'Modo oscuro'} onClick={cambiarTema}>🌓</button>
       </span>

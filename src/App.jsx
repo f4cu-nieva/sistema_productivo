@@ -13,6 +13,8 @@ import Nutricion from './pages/Nutricion.jsx';
 import Fisico from './pages/Fisico.jsx';
 import { nutricionInicial, fisicoInicial } from './lib/salud.js';
 import { esEntreno } from './lib/habitos.js';
+import Importar from './components/Importar.jsx';
+import { aplicar } from './lib/importar.js';
 import { hoyISO, nuevoId } from './lib/util.js';
 
 // Misma clave que la versión anterior: así se conservan todos los datos de Firebase.
@@ -69,6 +71,7 @@ const migrar = (g) => {
 
 export default function App() {
   const [tab, setTab] = useState('inicio');
+  const [importando, setImportando] = useState(false);
   const [data, setData] = useState(DATOS_INICIALES);
   const [cargado, setCargado] = useState(false);
   const [errorGuardado, setErrorGuardado] = useState(false);
@@ -196,6 +199,9 @@ export default function App() {
     // Calendario (usa el mismo campo "events" que la agenda anterior)
     actualizarEventos: (events) => parche(() => ({ events })),
 
+    // Importar desde Claude
+    importar: (cambios) => parche((d) => aplicar(d, cambios)),
+
     // Salud
     actualizarNutricion: (cambios) => parche((d) => ({ nutricion: { ...d.nutricion, ...cambios } })),
     actualizarFisico: (cambios) => parche((d) => ({ fisico: { ...d.fisico, ...cambios } })),
@@ -240,9 +246,9 @@ export default function App() {
 
   return (
     <div className={'app' + (oscuro ? ' oscuro' : '')}>
-      <Sidebar tab={tab} setTab={setTab} oscuro={oscuro} cambiarTema={act.cambiarTema} />
+      <Sidebar tab={tab} setTab={setTab} oscuro={oscuro} cambiarTema={act.cambiarTema} abrirImportar={() => setImportando(true)} />
       <main className="contenido">
-        <BarraSuperior setTab={setTab} oscuro={oscuro} cambiarTema={act.cambiarTema} />
+        <BarraSuperior setTab={setTab} oscuro={oscuro} cambiarTema={act.cambiarTema} abrirImportar={() => setImportando(true)} />
         <SubPestanas tab={tab} setTab={setTab} />
         {errorGuardado && (
           <div role="alert" className="card" style={{ background: 'var(--redbg)' }}>
@@ -265,6 +271,7 @@ export default function App() {
         {tab === 'revision' && <Revision {...props} />}
       </main>
       <BarraInferior tab={tab} setTab={setTab} />
+      {importando && <Importar data={data} act={act} cerrar={() => setImportando(false)} />}
     </div>
   );
 }
